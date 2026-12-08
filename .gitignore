@@ -1,0 +1,18 @@
+# Track only mtg95's own sources and notes. Everything else in this folder is MicroProse's (disc
+# images, official updates, test installs) or build output, and must never be committed.
+/*
+!/.gitignore
+!/.github/
+!/LICENSE
+!/README.md
+!/PATCH_SOURCES.md
+!/tools/
+!/src/
+
+# build output and caches
+out/
+__pycache__/
+*.pyc
+# anything a test leaves behind
+*.log
+*.dmp

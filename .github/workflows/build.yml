@@ -1,0 +1,47 @@
+# Builds mtg95.dll and mtg95setup.exe from source on GitHub's Windows runner, for every push and pull
+# request, and keeps the release files (with their SHA-256 sums) as a download on the run's page.
+# The files are not code-signed yet: SignPath Foundation's signing step goes here once the project is
+# accepted (see "Code signing" in README.md).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build mtg95.dll
+        shell: cmd
+        run: call src\mtg95helper\build.cmd
+
+      - name: Build mtg95setup.exe (it embeds mtg95.dll)
+        shell: cmd
+        run: call src\mtg95setup\build.cmd
+
+      - name: Collect the release files and their checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item src\mtg95setup\out\mtg95setup.exe, README.md, LICENSE, src\mtg95helper\iv41\ffmpeg\COPYING.LGPLv2.1 dist
+          $sums = foreach ($f in 'mtg95setup.exe', 'README.md', 'LICENSE', 'COPYING.LGPLv2.1') {
+            (Get-FileHash "dist\$f" -Algorithm SHA256).Hash.ToLower() + ' *' + $f
+          }
+          [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($sums -join "`n") + "`n")
+          Get-Content dist\SHA256SUMS.txt
+          (Get-Item dist\mtg95setup.exe).VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mtg95-unsigned
+          path: dist/
+          if-no-files-found: error
